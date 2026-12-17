@@ -64,6 +64,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" focus-camera-*.apk \
-            --title "Focus ${{ github.ref_name }}" \
-            --notes "Built for Google Pixel 10 Pro XL only. See README for known limits."
+          # Release may already exist (created on github.com); then only attach the APK
+          gh release view "${{ github.ref_name }}" >/dev/null 2>&1 || \
+            gh release create "${{ github.ref_name }}" --title "Focus ${{ github.ref_name }}" \
+              --notes "Built for Google Pixel 10 Pro XL only. See README for known limits."
+          gh release upload "${{ github.ref_name }}" focus-camera-*.apk --clobber
