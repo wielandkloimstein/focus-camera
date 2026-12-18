@@ -150,16 +150,18 @@ object Rules {
             abs(lensEq - Config.LENS_EQ[1]) < 1f -> Config.VF_MAIN_FAR to Config.VF_MAIN_NEAR
             else -> return floatArrayOf(1f, 0f, 0f)
         }
-        val a = interp4(far, mm) ?: return floatArrayOf(1f, 0f, 0f)
-        val b = interp4(near, mm) ?: return floatArrayOf(1f, 0f, 0f)
+        // über dem letzten Messpunkt: Haupt bis zum 2×-Modus (49 mm), Ultraweit nur knapp (ab 24,37 mm Haupt; nah ungemessen)
+        val tail = if (far === Config.VF_MAIN_FAR) 1.0f else 0.3f
+        val a = interp4(far, mm, tail) ?: return floatArrayOf(1f, 0f, 0f)
+        val b = interp4(near, mm, tail) ?: return floatArrayOf(1f, 0f, 0f)
         val w = ((dpt - Config.VF_FAR_DPT) / (Config.VF_NEAR_DPT - Config.VF_FAR_DPT)).coerceIn(0f, 1f)
         return FloatArray(3) { a[it] + (b[it] - a[it]) * w }
     }
 
-    /** Lineare Interpolation in einer Tabelle aus Vierergruppen (mm, Faktor, x, y); null außerhalb (bis 0,6 mm über dem Ende gilt der letzte Wert) */
-    private fun interp4(t: FloatArray, mm: Float): FloatArray? {
+    /** Lineare Interpolation in einer Tabelle aus Vierergruppen (mm, Faktor, x, y); null außerhalb (bis tail mm über dem Ende gilt der letzte Wert) */
+    private fun interp4(t: FloatArray, mm: Float, tail: Float): FloatArray? {
         val n = t.size / 4
-        if (mm < t[0] - 0.01f || mm > t[(n - 1) * 4] + 0.6f) return null
+        if (mm < t[0] - 0.01f || mm > t[(n - 1) * 4] + tail) return null
         if (mm <= t[0]) return floatArrayOf(t[1], t[2], t[3])
         for (i in 0 until n - 1) {
             val x0 = t[i * 4]; val x1 = t[(i + 1) * 4]
