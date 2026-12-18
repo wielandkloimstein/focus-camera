@@ -7,6 +7,10 @@ import kotlin.math.roundToInt
 
 /** Alle Zahlenwerte der Spezifikation an einer Stelle. */
 object Config {
+    /** 1.0.6: Korrekturtabellen Sucher-Zoom (Paare Brennweite mm, Faktor), gemessen mit dem Ausschnitt-Test */
+    val VF_FIX_UW = floatArrayOf(12.4f, 1.0f, 18f, 0.961f, 24.37f, 0.961f)
+    val VF_FIX_MAIN = floatArrayOf(24.37f, 1.0f, 30f, 1.0f, 36f, 1.051f, 42f, 1.083f, 46f, 1.105f, 48f, 1.083f, 49f, 1.083f)
+
     const val UNIT_WIDTH = 560f          // Displaybreite in Figma-Einheiten (E)
     const val EDGE_E = 24f               // Seitenrand (✅ 21:32 Raster, durch 4 teilbar)
     const val TITLE_E = 72f              // Titelzeile oben (Frontkamera), Figma 460:1597
@@ -125,6 +129,29 @@ object Config {
 
 /** Rechenregeln ohne Android-Abhängigkeit (mit Tests). */
 object Rules {
+    /**
+     * 1.0.6 (✅ 2026-12-18 12:37, Weg 2 „Korrekturtabelle“): Im logischen Sucher zoomt die Kamera zwischen den Linsen
+     * stärker oder schwächer, als CONTROL_ZOOM_RATIO meldet (Ausschnitt-Test 2026-12-18: 36 mm +5 %, 42 mm +8 %, 46 mm +10,5 %,
+     * 48 mm +8 %, 18 mm −4 %). Faktor auf den Foto-Zuschnitt, damit das Foto dem Sucher entspricht.
+     * 💡 Annahme (bei Problemen zuerst prüfen): Die Abweichung hängt nur von Linse und Zoom ab, nicht von Entfernung oder Licht.
+     * Zwischen den Messpunkten linear, außerhalb der letzte Wert.
+     */
+    fun viewfinderZoomFix(lensEq: Float, mm: Float): Float {
+        val t = when {
+            abs(lensEq - Config.LENS_EQ[0]) < 1f -> Config.VF_FIX_UW
+            abs(lensEq - Config.LENS_EQ[1]) < 1f -> Config.VF_FIX_MAIN
+            else -> return 1f
+        }
+        if (mm <= t[0]) return t[1]
+        var i = 0
+        while (i + 2 < t.size) {
+            val x0 = t[i]; val y0 = t[i + 1]; val x1 = t[i + 2]; val y1 = t[i + 3]
+            if (mm <= x1) return y0 + (y1 - y0) * (mm - x0) / (x1 - x0)
+            i += 2
+        }
+        return t[t.size - 1]
+    }
+
 
     private val shakeNormal = listOf(13f to 30f, 25f to 30f, 50f to 50f, 128f to 125f, 250f to 250f)
     private val shakeMacro = listOf(13f to 125f, 25f to 250f)
@@ -233,7 +260,7 @@ object Rules {
                 if (twoXActive) Config.LENS_2X_EQ_TELE to Config.LENS_MP[2]
                 else if (nearTele) view(Config.LENS_EQ[1]) else tele
         }
-        return cropMp(lensMp, eq, mm)
+        return cropMp(lensMp, eq / viewfinderZoomFix(eq, mm), mm)
     }
 
     /** Build 57: 2×-Zone einer Brennweite: 1 = 49–109 mm (Haupt-2×), 2 = ab 220 mm (Tele-2×), 0 = keine. */

@@ -255,4 +255,15 @@ class RulesTest {
         assertTrue(e.first >= 0.5f / 1.2f - 1e-4f && e.second <= 1f - 0.5f / 1.2f + 1e-4f)
         assertEquals(10f, Rules.maxAlignPct(1.2f), 1e-3f)
     }
+
+    @Test
+    fun viewfinderZoomFixFollowsMeasurement() {
+        assertEquals(1f, Rules.viewfinderZoomFix(24.37f, 24.37f), 1e-4f)
+        assertEquals(1f, Rules.viewfinderZoomFix(24.37f, 30f), 1e-4f)
+        assertEquals(1.083f, Rules.viewfinderZoomFix(24.37f, 42f), 1e-4f)
+        assertEquals(1.094f, Rules.viewfinderZoomFix(24.37f, 44f), 1e-3f)
+        assertEquals(0.961f, Rules.viewfinderZoomFix(12.4f, 18f), 1e-4f)
+        assertEquals(1f, Rules.viewfinderZoomFix(49f, 60f), 1e-4f)
+        assertEquals(1f, Rules.viewfinderZoomFix(109.9f, 150f), 1e-4f)
+    }
 }

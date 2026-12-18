@@ -1068,7 +1068,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
                 viewLens = (id ?: "?") + " " + controller.lensRole(id) + (if (controller.twoXActive != null) " 2x" else ""),
                 shownMm = controller.displayedMm(),
                 stab = controller.stabText,
-                crop = controller.resultCropText
+                crop = controller.resultCropText + " · " + controller.focalText
             )
         }
         override fun viewfinder(): Bitmap? = shownBitmap()
@@ -1084,7 +1084,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
                 .setTitle("Framing test")
                 .setMessage(
                     "Hold the phone upright (portrait) and rest it so it can't move, pointing at a scene with lots of detail 1–3 m away " +
-                        "(e.g. a shelf or the wall with branches). Tap Ready and don't touch it for about 1.5 min. " +
+                        "(e.g. a shelf or the wall with branches). Tap Ready and don't touch it for about 2.5 min. " +
                         "The app zooms by itself, takes ${FrameTest.STOPS.size} test photos and deletes them afterwards."
                 )
                 .setCancelable(false)

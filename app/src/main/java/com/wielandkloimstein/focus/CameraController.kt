@@ -101,7 +101,7 @@ class CameraController(private val context: Context, private val listener: Liste
         photoReaders.clear()
     }
     /** Ausschnitt des Fotos innerhalb einer Linse (JPEG wird so zugeschnitten) */
-    fun photoCropFor(lens: String?): Float = (zoomMm / eqOf(lens)).coerceAtLeast(1f)
+    fun photoCropFor(lens: String?): Float = (zoomMm / eqOf(lens) * Rules.viewfinderZoomFix(eqOf(lens), zoomMm)).coerceAtLeast(1f)
 
     /**
      * Build 52 (✅ 2026-12-09 08:51): Ab 110 mm kommt das Foto aus der Tele, auch wenn die Kamera im Sucher noch die Haupt zeigt
@@ -200,6 +200,7 @@ class CameraController(private val context: Context, private val listener: Liste
         private set
     /** Ausschnitt und Zoom, die die aktive Linse im Ergebnis meldet */
     @Volatile var resultCropText = ""
+    @Volatile var focalText = ""
         private set
     /** Entzerrung, die die Linse gerade wirklich anwendet (aus dem Ergebnis), −1 = unbekannt */
     @Volatile var distortionInResult = -1
@@ -806,6 +807,9 @@ class CameraController(private val context: Context, private val listener: Liste
             stabText = "EIS " + when (vs) { 0 -> "off"; 1 -> "ON"; 2 -> "ON (preview)"; null -> "?"; else -> "$vs" } +
                 " · OIS " + when (ois) { 0 -> "off"; 1 -> "on"; null -> "?"; else -> "$ois" }
             resultCropText = "Crop ${cr?.left},${cr?.top} ${cr?.width()}×${cr?.height()} · ZR ${zr ?: "?"} (log. ${lzr ?: "?"})"
+            // 1.0.6: Brennweiten und logische Crop-Region (Doku: Bildwinkel = f(Crop, Sensor, Zoom, Brennweite))
+            val lcr = result.get(CaptureResult.SCALER_CROP_REGION)
+            focalText = "f ${r.get(CaptureResult.LENS_FOCAL_LENGTH) ?: "?"} (log. ${result.get(CaptureResult.LENS_FOCAL_LENGTH) ?: "?"}) · log. crop ${lcr?.left},${lcr?.top} ${lcr?.width()}×${lcr?.height()}"
             val info = FrameInfo(
                 exposureNs = r.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L,
                 iso = r.get(CaptureResult.SENSOR_SENSITIVITY) ?: result.get(CaptureResult.SENSOR_SENSITIVITY) ?: 0,

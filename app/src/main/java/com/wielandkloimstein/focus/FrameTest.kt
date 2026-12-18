@@ -43,7 +43,7 @@ class FrameTest(private val host: Host) {
     )
 
     companion object {
-        val STOPS = floatArrayOf(12.4f, 18f, 24.4f, 30f, 36f, 42f, 46f, 48f, 49f, 60f, 80f, 100f, 109f, 110f, 150f, 220f, 400f)
+        val STOPS = floatArrayOf(12.4f, 14f, 16f, 18f, 20f, 22f, 24.4f, 27f, 30f, 33f, 36f, 39f, 42f, 44f, 46f, 47f, 48f, 49f, 60f, 80f, 109f, 110f, 150f, 220f, 400f)
         const val SETTLE_MS = 2500L
         const val READY_MAX_MS = 4000L
         const val FIRE_MAX_MS = 3000L
