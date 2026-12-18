@@ -134,7 +134,7 @@ object Rules {
      * stärker oder schwächer, als CONTROL_ZOOM_RATIO meldet (Ausschnitt-Test 2026-12-18: 36 mm +5 %, 42 mm +8 %, 46 mm +10,5 %,
      * 48 mm +8 %, 18 mm −4 %). Faktor auf den Foto-Zuschnitt, damit das Foto dem Sucher entspricht.
      * 💡 Annahme (bei Problemen zuerst prüfen): Die Abweichung hängt nur von Linse und Zoom ab, nicht von Entfernung oder Licht.
-     * Zwischen den Messpunkten linear, außerhalb der letzte Wert.
+     * Zwischen den Messpunkten linear, unter dem ersten der erste Wert, über dem letzten 1 (ungemessen).
      */
     fun viewfinderZoomFix(lensEq: Float, mm: Float): Float {
         val t = when {
@@ -149,7 +149,8 @@ object Rules {
             if (mm <= x1) return y0 + (y1 - y0) * (mm - x0) / (x1 - x0)
             i += 2
         }
-        return t[t.size - 1]
+        // über dem letzten Messpunkt nicht gemessen (z. B. Haupt-Crop vor dem 2×-Modus, Ultraweit in der Nähe): wie bisher
+        return if (mm <= t[t.size - 2] + 0.01f) t[t.size - 1] else 1f
     }
 
 
