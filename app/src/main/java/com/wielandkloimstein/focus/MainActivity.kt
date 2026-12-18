@@ -1042,7 +1042,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
 
     /** Genau der sichtbare Sucherausschnitt: Vergrößerung und (im 2×-Modus) Ausrichtung wie in applyCrop */
     private fun shownBitmap(): Bitmap? = try {
-        val full = texture.getBitmap(540, 720)
+        val full = texture.bitmap
         if (full == null) null else {
             val k = controller.crop.coerceAtLeast(1f)
             val tx = if (controller.twoXActive != null) alignDxPct / 100f else 0f
@@ -1072,39 +1072,37 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
             )
         }
         override fun viewfinder(): Bitmap? = shownBitmap()
+        override fun screenSize(): Pair<Int, Int> = texture.width to texture.height
         override fun fire(): Boolean {
             if (storageLow || !controller.canShoot() || controller.isSwitching() || switchPending) return false
             this@MainActivity.shoot()
             return true
         }
         override fun pendingSaves() = controller.pendingSaves()
-        override fun ask(answer: (NearTest.Answer) -> Unit) {
+        override fun ask(title: String, message: String, answer: (NearTest.Answer) -> Unit) {
             if (!resumed || isFinishing || isDestroyed) { answer(NearTest.Answer.STOP); return }
             AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Framing test")
-                .setMessage(
-                    "Hold the phone upright (portrait) and rest it so it can't move, pointing at a scene with lots of detail 1–3 m away " +
-                        "(e.g. a shelf or the wall with branches). Tap Ready and don't touch it for about 2.5 min. " +
-                        "The app zooms by itself, takes ${FrameTest.STOPS.size} test photos and deletes them afterwards."
-                )
+                .setTitle(title)
+                .setMessage(message)
                 .setCancelable(false)
                 .setPositiveButton("Ready") { _, _ -> answer(NearTest.Answer.READY) }
+                .setNeutralButton("Skip") { _, _ -> answer(NearTest.Answer.SKIP) }
                 .setNegativeButton("Stop") { _, _ -> answer(NearTest.Answer.STOP) }
                 .show()
         }
-        override fun loadPhoto(uri: android.net.Uri): Pair<Bitmap, String>? {
+        override fun loadPhoto(uri: android.net.Uri): Triple<Bitmap, Pair<Int, Int>, String>? {
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
             val long = maxOf(bounds.outWidth, bounds.outHeight)
             if (long <= 0) return null
             var sample = 1
-            while (long / (sample * 2) >= 720) sample *= 2
+            while (long / (sample * 2) >= 1400) sample *= 2
             val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
             val bmp = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: return null
             val note = try {
                 contentResolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttribute(android.media.ExifInterface.TAG_IMAGE_DESCRIPTION) }
             } catch (e: Exception) { null } ?: ""
-            return bmp to note
+            return Triple(bmp, bounds.outWidth to bounds.outHeight, note)
         }
         override fun delete(names: List<String>): Int = photoTestHost.delete(names)
         override fun finished(report: String) {
