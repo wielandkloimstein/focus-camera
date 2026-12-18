@@ -209,6 +209,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
         selfTest?.abort("app paused")
         nearTest?.abort("app paused")
         photoTest?.abort("app paused")
+        frameTest?.abort("app paused")
         queuedShot = false
         pendingSoundExposureNs = null
         resumed = false
@@ -348,6 +349,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
     /** Build 52 (✅ 08:30, 4.9): Vorschaubild aus der gespeicherten JPEG-Datei, weich überblendet. */
     override fun onPhotoSaved(uri: android.net.Uri, name: String) {
         photoTest?.onSaved(uri, name)
+        frameTest?.onSaved(uri, name)
         store.thumbFromFile(uri) { b ->
             if (b != null && name >= lastThumbName) {
                 lastThumbName = name
@@ -603,6 +605,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
         selfTest?.let { if (it.running) { overlay.diagnose = it.banner(); return } }
         nearTest?.let { if (it.running) { overlay.diagnose = it.banner(); return } }
         photoTest?.let { if (it.running) { overlay.diagnose = it.banner(); return } }
+        frameTest?.let { if (it.running) { overlay.diagnose = it.banner(); return } }
         if (Prefs.diagnose(this)) {
             val lens = info.physicalId?.let { "Lens $it (${controller.physicalEq[it] ?: "?"} mm)" } ?: "Lens ?"
             val forced = String.format(Locale.US, " · crop %.2f×", controller.crop)
@@ -911,11 +914,12 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
     }
 
     private fun maybeStartNearTest() {
-        if (nearTest != null || photoTest != null || selfTest != null) return
+        if (nearTest != null || photoTest != null || selfTest != null || frameTest != null) return
         val mode = Prefs.nearTestPending(this)
         if (mode == 0) return
         Prefs.setNearTestPending(this, 0)
         if (mode == 3) { startPhotoTest(); return }
+        if (mode == 4) { startFrameTest(); return }
         val t = NearTest(nearTestHost, dim = mode == 2)
         nearTest = t
         overlay.touchInterceptor = { }
@@ -1018,6 +1022,99 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
             val file = saveDownload("Focus_phototest_$stamp.txt", "text/plain", report)
             saveDownload("Focus_phototest_$stamp.csv", "text/csv", csv)
             showText("Photo measurement report", report, file)
+        }
+    }
+
+    // ---------- Ausschnitt-Test (1.0.1) ----------
+
+    private var frameTest: FrameTest? = null
+
+    private fun startFrameTest() {
+        val t = FrameTest(frameTestHost)
+        frameTest = t
+        overlay.touchInterceptor = { }
+        overlay.showMessage("Framing test starts in 2 s", 2000L)
+        ui.postDelayed({
+            if (!resumed || frameTest !== t) return@postDelayed
+            t.start()
+        }, 2000L)
+    }
+
+    /** Genau der sichtbare Sucherausschnitt: Vergrößerung und (im 2×-Modus) Ausrichtung wie in applyCrop */
+    private fun shownBitmap(): Bitmap? = try {
+        val full = texture.getBitmap(540, 720)
+        if (full == null) null else {
+            val k = controller.crop.coerceAtLeast(1f)
+            val tx = if (controller.twoXActive != null) alignDxPct / 100f else 0f
+            val ty = if (controller.twoXActive != null) alignDyPct / 100f else 0f
+            val cw = (full.width / k).toInt().coerceIn(1, full.width)
+            val ch = (full.height / k).toInt().coerceIn(1, full.height)
+            val cxp = (0.5f - tx / k) * full.width
+            val cyp = (0.5f - ty / k) * full.height
+            val left = (cxp - cw / 2f).roundToInt().coerceIn(0, full.width - cw)
+            val top = (cyp - ch / 2f).roundToInt().coerceIn(0, full.height - ch)
+            if (k > 1.001f || left != 0 || top != 0) Bitmap.createBitmap(full, left, top, cw, ch) else full
+        }
+    } catch (e: Exception) { null }
+
+    private val frameTestHost = object : FrameTest.Host {
+        override fun setMm(mm: Float) = overlay.setRatioExternal(mm / Config.MAIN_EQ_MM)
+        override fun buildInfo() = selfTestHost.buildInfo()
+        override fun ready(): FrameTest.Ready? {
+            val info = overlay.frameInfo ?: return null
+            val id = info.physicalId
+            return FrameTest.Ready(
+                ready = !controller.isSwitching() && !switchPending && !controller.twoXPending(),
+                viewLens = (id ?: "?") + " " + controller.lensRole(id) + (if (controller.twoXActive != null) " 2x" else ""),
+                shownMm = controller.displayedMm(),
+                stab = controller.stabText,
+                crop = controller.resultCropText
+            )
+        }
+        override fun viewfinder(): Bitmap? = shownBitmap()
+        override fun fire(): Boolean {
+            if (storageLow || !controller.canShoot() || controller.isSwitching() || switchPending) return false
+            this@MainActivity.shoot()
+            return true
+        }
+        override fun pendingSaves() = controller.pendingSaves()
+        override fun ask(answer: (NearTest.Answer) -> Unit) {
+            if (!resumed || isFinishing || isDestroyed) { answer(NearTest.Answer.STOP); return }
+            AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Framing test")
+                .setMessage(
+                    "Hold the phone upright (portrait) and rest it so it can't move, pointing at a scene with lots of detail 1–3 m away " +
+                        "(e.g. a shelf or the wall with branches). Tap Ready and don't touch it for about 1.5 min. " +
+                        "The app zooms by itself, takes ${FrameTest.STOPS.size} test photos and deletes them afterwards."
+                )
+                .setCancelable(false)
+                .setPositiveButton("Ready") { _, _ -> answer(NearTest.Answer.READY) }
+                .setNegativeButton("Stop") { _, _ -> answer(NearTest.Answer.STOP) }
+                .show()
+        }
+        override fun loadPhoto(uri: android.net.Uri): Pair<Bitmap, String>? {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            val long = maxOf(bounds.outWidth, bounds.outHeight)
+            if (long <= 0) return null
+            var sample = 1
+            while (long / (sample * 2) >= 720) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp = contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) } ?: return null
+            val note = try {
+                contentResolver.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttribute(android.media.ExifInterface.TAG_IMAGE_DESCRIPTION) }
+            } catch (e: Exception) { null } ?: ""
+            return bmp to note
+        }
+        override fun delete(names: List<String>): Int = photoTestHost.delete(names)
+        override fun finished(report: String) {
+            overlay.touchInterceptor = null
+            overlay.diagnose = null
+            frameTest = null
+            queuedShot = false
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date())
+            val file = saveDownload("Focus_framingtest_$stamp.txt", "text/plain", report)
+            showText("Framing test report", report, file)
         }
     }
 

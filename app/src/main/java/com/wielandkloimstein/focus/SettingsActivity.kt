@@ -193,9 +193,10 @@ class SettingsActivity : Activity() {
                     "above a flat, textured surface such as a keyboard and tap Ready. Then the zoom runs by itself (about 40 s per distance). " +
                     "Run it once in normal light and once in dim light. The photo measurement does the same at 100, 30, 10 and 5 cm but takes a real photo " +
                     "at 8 zoom steps (32 photos, deleted again by the app) and reports megapixels, lens used and sharpness of the saved file. " +
+                    "The framing test compares the viewfinder with the saved photo at 17 zoom steps (size and position, photos deleted again). " +
                     "Report: copy it, also saved under Download/Focus (text and CSV)."
             )
-            for ((label, mode) in listOf("Run measurement (normal light)" to 1, "Run measurement (dim light)" to 2, "Run photo measurement (real test photos)" to 3)) {
+            for ((label, mode) in listOf("Run measurement (normal light)" to 1, "Run measurement (dim light)" to 2, "Run photo measurement (real test photos)" to 3, "Run framing test (viewfinder vs photo)" to 4)) {
                 list.addView(TextView(this).apply {
                     text = label
                     textSize = 16f
