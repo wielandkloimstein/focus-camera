@@ -101,7 +101,13 @@ class CameraController(private val context: Context, private val listener: Liste
         photoReaders.clear()
     }
     /** Ausschnitt des Fotos innerhalb einer Linse (JPEG wird so zugeschnitten) */
-    fun photoCropFor(lens: String?): Float = (zoomMm / eqOf(lens) * Rules.viewfinderZoomFix(eqOf(lens), zoomMm)).coerceAtLeast(1f)
+    fun photoCropFor(lens: String?): Float = (zoomMm / eqOf(lens) * vfFix(lens)[0]).coerceAtLeast(1f)
+
+    /** 1.0.9: aktuelle Fokusentfernung in Dioptrien (0 = unbekannt) */
+    private fun focusDptNow(): Float = lockedFocusDpt ?: lastResult?.let { lensResult(it).get(CaptureResult.LENS_FOCUS_DISTANCE) } ?: 0f
+
+    /** 1.0.9: Korrektur Sucher ↔ Foto für die Foto-Linse beim aktuellen Zoom und Fokus (Rules.viewfinderFix) */
+    fun vfFix(lens: String?): FloatArray = Rules.viewfinderFix(eqOf(lens), zoomMm, focusDptNow())
 
     /**
      * Build 52 (✅ 2026-12-09 08:51): Ab 110 mm kommt das Foto aus der Tele, auch wenn die Kamera im Sucher noch die Haupt zeigt
@@ -177,7 +183,7 @@ class CameraController(private val context: Context, private val listener: Liste
             Locale.US, "Focus build %d | photo lens %s | viewfinder lens %s | zoom %d mm (%.2fx) | base %d mm | crop %.2fx%s",
             buildNumber, l(shot.lens), l(shot.viewLens), shot.mm.roundToInt(), shot.mm / Config.MAIN_EQ_MM,
             base.roundToInt(), shot.crop, if (shot.twoXMode) " | 2x mode" else ""
-        )
+        ) + shot.vfNote
     }
 
     /** 2×-Ausschnitt, an den die Streams gerade gebunden sind (null = logischer Sucher) */
@@ -257,7 +263,9 @@ class CameraController(private val context: Context, private val listener: Liste
         /** Build 52: Linse, die der Sucher bei der Aufnahme zeigte (für die EXIF-Kennung) */
         val viewLens: String? = null, val twoXMode: Boolean = false,
         /** Build 73: Mitte des JPEG-Ausschnitts (Bruchteil, 0,5 = mittig), angeglichen an den Sucher im 2×-Modus */
-        val cx: Float = 0.5f, val cy: Float = 0.5f
+        val cx: Float = 0.5f, val cy: Float = 0.5f,
+        /** 1.0.9: angewandte Sucher-Korrektur (für die EXIF-Kennung) */
+        val vfNote: String = ""
     ) {
         var raw: Copied? = null
         var jpeg: Copied? = null
@@ -993,9 +1001,13 @@ class CameraController(private val context: Context, private val listener: Liste
         val photoLens = if (inLogical) choosePhotoLens() else activeLens
         val readers = if (inLogical) photoLens?.let { photoReaders[it] } else jpegReader?.let { it to rawReader }
         if (readers == null) { capturing.decrementAndGet(); return null }
-        val center = if (inLogical) null else alignCenter
-        val shot = Shot(name, jpegOrientation, tapNs, photoLens, if (inLogical) photoCropFor(photoLens) else crop, zoomMm, viewLens, !inLogical,
-            center?.first ?: 0.5f, center?.second ?: 0.5f)
+        // 1.0.9: im logischen Sucher Mittenversatz aus der Korrekturtabelle, im 2×-Modus die gemessene Ausrichtung
+        val fix = if (inLogical) vfFix(photoLens) else null
+        val k = if (inLogical) photoCropFor(photoLens) else crop
+        val center = if (inLogical) fix?.let { f -> if (abs(f[1]) > 0.005f || abs(f[2]) > 0.005f) Rules.shiftedCropCenter(f[1], f[2], k, sensorOrientation) else null } else alignCenter
+        val shot = Shot(name, jpegOrientation, tapNs, photoLens, k, zoomMm, viewLens, !inLogical,
+            center?.first ?: 0.5f, center?.second ?: 0.5f,
+            fix?.let { String.format(Locale.US, " | vf fix %.4f %+.2f/%+.2f @ %.2f dpt", it[0], it[1], it[2], focusDptNow()) } ?: "")
         shot.expectRaw = readers.second != null
         inFlight++
         exposing.incrementAndGet()

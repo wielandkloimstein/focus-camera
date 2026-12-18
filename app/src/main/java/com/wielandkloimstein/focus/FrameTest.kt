@@ -480,26 +480,29 @@ class FrameTest(private val host: Host) {
                 ))
             }
         }
-        // Korrekturtabelle: nur Stufen, bei denen Focus im logischen Sucher selbst zuschneidet (Haupt/UW, ohne 2×-Modus)
+        // Korrekturtabelle je Durchgang (Durchgang 1 → FAR, 2 → NEAR): nur Stufen, bei denen Focus im logischen Sucher selbst
+        // zuschneidet (Haupt/UW, ohne 2×-Modus). Neu = angewandte Korrektur (aus der EXIF-Kennung) plus gemessener Rest.
         line()
-        line("SUGGESTED CORRECTION (logical viewfinder, photo cropped by Focus; average of both passes)")
-        for ((lens, eq, name) in listOf(Triple("main", Config.LENS_EQ[1], "VF_FIX_MAIN"), Triple("UW", Config.LENS_EQ[0], "VF_FIX_UW"))) {
-            val pts = rows.filter { it.edges != null && it.conf >= 0.25f && lensOf(it) == lens && !it.note.contains("2x mode") }
-                .groupBy { it.mm }.toSortedMap()
-            if (pts.isEmpty()) continue
-            val parts = pts.map { (mm, rs) ->
-                val a = rs.map { it.scaleA }.average()
-                val fix = Rules.viewfinderZoomFix(eq, mm) / a
-                String.format(Locale.US, "%.2ff, %.4ff", mm, fix)
+        line("SUGGESTED CORRECTION TABLES (mm, crop factor, centre x %, centre y %)")
+        val fixRe = Regex("vf fix ([\\d.]+) ([+-][\\d.]+)/([+-][\\d.]+) @ ([\\d.]+) dpt")
+        for (p in PASSES.indices) {
+            val tag = if (p == 0) "FAR" else "NEAR"
+            val dpts = rows.filter { it.pass == p }.mapNotNull { fixRe.find(it.note)?.groupValues?.get(4)?.toFloatOrNull() }.sorted()
+            if (dpts.isNotEmpty()) line(String.format(Locale.US, "pass %d focus: median %.2f dpt (%.0f cm), range %.2f–%.2f dpt", p + 1, dpts[dpts.size / 2], if (dpts[dpts.size / 2] > 0.01f) 100f / dpts[dpts.size / 2] else 0f, dpts.first(), dpts.last()))
+            for ((lens, name) in listOf("main" to "VF_MAIN_$tag", "UW" to "VF_UW_$tag")) {
+                val pts = rows.filter { it.pass == p && it.edges != null && it.conf >= 0.25f && lensOf(it) == lens && !it.note.contains("2x mode") }
+                if (pts.isEmpty()) continue
+                val parts = pts.map { r ->
+                    val e = r.edges!!
+                    val m = fixRe.find(r.note)
+                    val f0 = m?.groupValues?.get(1)?.toDouble() ?: 1.0
+                    val x0 = m?.groupValues?.get(2)?.toDouble() ?: 0.0
+                    val y0 = m?.groupValues?.get(3)?.toDouble() ?: 0.0
+                    val a = 1.0 - (e[0] + e[1] + e[2] + e[3]) / 200.0
+                    String.format(Locale.US, "%sf, %.4ff, %.2ff, %.2ff", mmLabel(r.mm), f0 / a, x0 + (e[0] - e[1]) / 2, y0 + (e[2] - e[3]) / 2)
+                }
+                line("val $name = floatArrayOf(" + parts.joinToString(", ") + ")")
             }
-            line("val $name = floatArrayOf(" + parts.joinToString(", ") + ")")
-            val shifts = pts.map { (mm, rs) ->
-                val e = rs.mapNotNull { it.edges }
-                val hx = e.map { (it[0] - it[1]) / 2 }.average()
-                val hy = e.map { (it[2] - it[3]) / 2 }.average()
-                String.format(Locale.US, "%s:%+.2f/%+.2f", mmLabel(mm), hx, hy)
-            }
-            line("  centre offset x/y % ($lens): " + shifts.joinToString(" "))
         }
         line()
         line("Viewfinder / camera data per stop")

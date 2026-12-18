@@ -1068,7 +1068,7 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
                 viewLens = (id ?: "?") + " " + controller.lensRole(id) + (if (controller.twoXActive != null) " 2x" else ""),
                 shownMm = controller.displayedMm(),
                 stab = controller.stabText,
-                crop = controller.resultCropText + " · " + controller.focalText
+                crop = controller.resultCropText + " · " + controller.focalText + alignDiag + String.format(Locale.US, " · focus %.2f dpt", info.focusDpt)
             )
         }
         override fun viewfinder(): Bitmap? = shownBitmap()

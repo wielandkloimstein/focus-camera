@@ -7,9 +7,17 @@ import kotlin.math.roundToInt
 
 /** Alle Zahlenwerte der Spezifikation an einer Stelle. */
 object Config {
-    /** 1.0.6: Korrekturtabellen Sucher-Zoom (Paare Brennweite mm, Faktor), gemessen mit dem Ausschnitt-Test */
-    val VF_FIX_UW = floatArrayOf(12.4f, 1.0f, 18f, 0.961f, 24.37f, 0.961f)
-    val VF_FIX_MAIN = floatArrayOf(24.37f, 1.0f, 30f, 1.0f, 36f, 1.051f, 42f, 1.083f, 46f, 1.105f, 48f, 1.083f, 49f, 1.083f)
+    /**
+     * 1.0.9: Korrekturtabellen Sucher ↔ Foto, gemessen mit dem Präzisions-Ausschnitt-Test (test-8, 2026-12-18 13:21).
+     * Je Eintrag: Brennweite mm, Faktor auf den Foto-Zuschnitt, Mittenversatz x und y (% der Fotobreite/-höhe, Hochformat,
+     * + = Suchermitte liegt rechts/unten). FAR bei ca. 2 m, NEAR bei ca. 40 cm; dazwischen nach Dioptrien.
+     */
+    val VF_FAR_DPT = 0.5f
+    val VF_NEAR_DPT = 2.5f
+    val VF_MAIN_FAR = floatArrayOf(24.37f, 1f, 0f, 0f, 25f, 1.0018f, 0f, 0f, 26f, 1.0008f, 0f, 0f, 27f, 1.0000f, 0f, 0f, 28f, 1.0006f, 0f, 0f, 29f, 1.0093f, 0f, 0f, 30f, 1.0190f, 0f, 0f, 31f, 1.0297f, 0f, 0f, 32f, 1.0394f, 0f, 0f, 33f, 1.0500f, 0f, 0f, 34f, 1.0563f, 0f, 0f, 35f, 1.0630f, 0f, 0f, 36f, 1.0693f, 0f, 0f, 37f, 1.0765f, 0f, 0f, 38f, 1.0850f, 0f, 0f, 39f, 1.0924f, 0f, 0f, 40f, 1.0915f, 0f, 0f, 41f, 1.0896f, 0f, 0f, 42f, 1.0892f, 0f, 0f, 43f, 1.0903f, 0f, 0f, 44f, 1.0924f, 0f, 0f, 45f, 1.0916f, 0f, 0f, 46f, 1.0895f, 0f, 0f, 47f, 1.0919f, 0f, 0f, 48f, 1.0913f, 0f, 0f)
+    val VF_MAIN_NEAR = floatArrayOf(24.37f, 1f, 0f, 0f, 25f, 1.0020f, 0f, 0f, 26f, 1.0011f, 0f, 0f, 27f, 1.0000f, 0f, 0f, 28f, 0.9993f, 0f, 0f, 29f, 1.0007f, 0f, 0f, 30f, 1.0098f, 0f, 0f, 31f, 1.0206f, 0f, 0f, 32f, 1.0279f, 0f, 0f, 33f, 1.0380f, 0f, 0f, 34f, 1.0459f, 0f, 0f, 35f, 1.0527f, 0f, 0f, 36f, 1.0595f, 0f, 0f, 37f, 1.0667f, 0f, 0f, 38f, 1.0754f, 0f, 0f, 39f, 1.0834f, 0f, 0f, 40f, 1.0885f, 0f, 0f, 41f, 1.0901f, 0f, 0f, 42f, 1.0907f, 0f, 0f, 43f, 1.0889f, 0f, 0f, 44f, 1.0912f, 0f, 0f, 45f, 1.0918f, 0f, 0f, 46f, 1.0904f, 0f, 0f, 47f, 1.0904f, 0f, 0f, 48f, 1.0927f, 0f, 0f)
+    val VF_UW_FAR = floatArrayOf(12.4f, 1.0004f, 0.01f, 0f, 13f, 1.0180f, 0.29f, 0f, 14f, 1.0447f, 0.66f, 0.01f, 15f, 1.0650f, 1.03f, 0.01f, 16f, 1.0856f, 1.36f, 0.07f, 17f, 1.1022f, 1.62f, 0.06f, 18f, 0.9744f, 1.94f, 0.01f, 19f, 0.9564f, 1.83f, 0.01f, 20f, 0.9559f, 1.94f, 0.02f, 21f, 0.9585f, 2.03f, 0.02f, 22f, 0.9546f, 2.13f, 0.05f, 23f, 0.9557f, 2.27f, 0.01f, 24f, 0.9572f, 2.34f, 0.02f)
+    val VF_UW_NEAR = floatArrayOf(12.4f, 0.9997f, 0.01f, -0.08f, 13f, 1.0178f, 0.39f, -0.07f, 14f, 1.0454f, 0.91f, 0.02f, 15f, 1.0661f, 1.40f, 0f, 16f, 1.0869f, 1.67f, 0.05f, 17f, 1.1038f, 2.04f, 0.04f, 18f, 0.9807f, 2.31f, 0f, 19f, 0.9652f, 2.44f, 0.04f, 20f, 0.9644f, 3.21f, 0.02f, 21f, 0.9676f, 3.04f, 0.02f, 22f, 0.9623f, 2.48f, 0.07f, 23f, 0.9638f, 2.27f, 0.08f, 24f, 0.9648f, 2.32f, 0.04f)
 
     const val UNIT_WIDTH = 560f          // Displaybreite in Figma-Einheiten (E)
     const val EDGE_E = 24f               // Seitenrand (✅ 21:32 Raster, durch 4 teilbar)
@@ -130,28 +138,42 @@ object Config {
 /** Rechenregeln ohne Android-Abhängigkeit (mit Tests). */
 object Rules {
     /**
-     * 1.0.6 (✅ 2026-12-18 12:37, Weg 2 „Korrekturtabelle“): Im logischen Sucher zoomt die Kamera zwischen den Linsen
-     * stärker oder schwächer, als CONTROL_ZOOM_RATIO meldet (Ausschnitt-Test 2026-12-18: 36 mm +5 %, 42 mm +8 %, 46 mm +10,5 %,
-     * 48 mm +8 %, 18 mm −4 %). Faktor auf den Foto-Zuschnitt, damit das Foto dem Sucher entspricht.
-     * 💡 Annahme (bei Problemen zuerst prüfen): Die Abweichung hängt nur von Linse und Zoom ab, nicht von Entfernung oder Licht.
-     * Zwischen den Messpunkten linear, unter dem ersten der erste Wert, über dem letzten 1 (ungemessen).
+     * 1.0.6/1.0.9 (✅ 2026-12-18): Im logischen Sucher zoomt und verschiebt die Kamera beim Übergang zwischen den Linsen
+     * anders, als CONTROL_ZOOM_RATIO meldet (Ausschnitt-Tests 2026-12-18). Ergebnis: [Faktor auf den Foto-Zuschnitt,
+     * Mittenversatz x %, y % der Fotogröße (Hochformat)], damit das Foto dem Sucher entspricht. Zwischen den Messpunkten
+     * linear, zwischen FAR (2 m) und NEAR (40 cm) nach Dioptrien; ungemessene Bereiche neutral.
+     * 💡 Annahme (bei Problemen zuerst prüfen): Abhängig nur von Linse, Zoom und Entfernung; dpt 0 = unbekannt → wie FAR.
      */
-    fun viewfinderZoomFix(lensEq: Float, mm: Float): Float {
-        val t = when {
-            abs(lensEq - Config.LENS_EQ[0]) < 1f -> Config.VF_FIX_UW
-            abs(lensEq - Config.LENS_EQ[1]) < 1f -> Config.VF_FIX_MAIN
-            else -> return 1f
+    fun viewfinderFix(lensEq: Float, mm: Float, dpt: Float): FloatArray {
+        val (far, near) = when {
+            abs(lensEq - Config.LENS_EQ[0]) < 1f -> Config.VF_UW_FAR to Config.VF_UW_NEAR
+            abs(lensEq - Config.LENS_EQ[1]) < 1f -> Config.VF_MAIN_FAR to Config.VF_MAIN_NEAR
+            else -> return floatArrayOf(1f, 0f, 0f)
         }
-        if (mm <= t[0]) return t[1]
-        var i = 0
-        while (i + 2 < t.size) {
-            val x0 = t[i]; val y0 = t[i + 1]; val x1 = t[i + 2]; val y1 = t[i + 3]
-            if (mm <= x1) return y0 + (y1 - y0) * (mm - x0) / (x1 - x0)
-            i += 2
-        }
-        // über dem letzten Messpunkt nicht gemessen (z. B. Haupt-Crop vor dem 2×-Modus, Ultraweit in der Nähe): wie bisher
-        return if (mm <= t[t.size - 2] + 0.01f) t[t.size - 1] else 1f
+        val a = interp4(far, mm) ?: return floatArrayOf(1f, 0f, 0f)
+        val b = interp4(near, mm) ?: return floatArrayOf(1f, 0f, 0f)
+        val w = ((dpt - Config.VF_FAR_DPT) / (Config.VF_NEAR_DPT - Config.VF_FAR_DPT)).coerceIn(0f, 1f)
+        return FloatArray(3) { a[it] + (b[it] - a[it]) * w }
     }
+
+    /** Lineare Interpolation in einer Tabelle aus Vierergruppen (mm, Faktor, x, y); null außerhalb (bis 0,6 mm über dem Ende gilt der letzte Wert) */
+    private fun interp4(t: FloatArray, mm: Float): FloatArray? {
+        val n = t.size / 4
+        if (mm < t[0] - 0.01f || mm > t[(n - 1) * 4] + 0.6f) return null
+        if (mm <= t[0]) return floatArrayOf(t[1], t[2], t[3])
+        for (i in 0 until n - 1) {
+            val x0 = t[i * 4]; val x1 = t[(i + 1) * 4]
+            if (mm <= x1) {
+                val f = (mm - x0) / (x1 - x0)
+                return FloatArray(3) { k -> t[i * 4 + 1 + k] + (t[(i + 1) * 4 + 1 + k] - t[i * 4 + 1 + k]) * f }
+            }
+        }
+        return floatArrayOf(t[(n - 1) * 4 + 1], t[(n - 1) * 4 + 2], t[(n - 1) * 4 + 3])
+    }
+
+    /** 1.0.9: Mitte des Foto-Ausschnitts (Sensor-Bruchteile) für einen Mittenversatz (hx, hy % der Fotogröße, Hochformat) bei Ausschnitt k */
+    fun shiftedCropCenter(hxPct: Float, hyPct: Float, k: Float, sensorOrientation: Int): Pair<Float, Float> =
+        alignedCropCenter(-hxPct, -hyPct, k, sensorOrientation)
 
 
     private val shakeNormal = listOf(13f to 30f, 25f to 30f, 50f to 50f, 128f to 125f, 250f to 250f)
@@ -261,7 +283,8 @@ object Rules {
                 if (twoXActive) Config.LENS_2X_EQ_TELE to Config.LENS_MP[2]
                 else if (nearTele) view(Config.LENS_EQ[1]) else tele
         }
-        return cropMp(lensMp, eq / viewfinderZoomFix(eq, mm), mm)
+        val dpt = if (focusCm > 0f) 100f / focusCm else 0f
+        return cropMp(lensMp, eq / viewfinderFix(eq, mm, dpt)[0], mm)
     }
 
     /** Build 57: 2×-Zone einer Brennweite: 1 = 49–109 mm (Haupt-2×), 2 = ab 220 mm (Tele-2×), 0 = keine. */

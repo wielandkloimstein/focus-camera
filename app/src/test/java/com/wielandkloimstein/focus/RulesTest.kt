@@ -257,13 +257,20 @@ class RulesTest {
     }
 
     @Test
-    fun viewfinderZoomFixFollowsMeasurement() {
-        assertEquals(1f, Rules.viewfinderZoomFix(24.37f, 24.37f), 1e-4f)
-        assertEquals(1f, Rules.viewfinderZoomFix(24.37f, 30f), 1e-4f)
-        assertEquals(1.083f, Rules.viewfinderZoomFix(24.37f, 42f), 1e-4f)
-        assertEquals(1.094f, Rules.viewfinderZoomFix(24.37f, 44f), 1e-3f)
-        assertEquals(0.961f, Rules.viewfinderZoomFix(12.4f, 18f), 1e-4f)
-        assertEquals(1f, Rules.viewfinderZoomFix(49f, 60f), 1e-4f)
-        assertEquals(1f, Rules.viewfinderZoomFix(109.9f, 150f), 1e-4f)
+    fun viewfinderFixFollowsMeasurement() {
+        assertEquals(1f, Rules.viewfinderFix(24.37f, 24.37f, 0.5f)[0], 1e-4f)
+        assertEquals(1.0500f, Rules.viewfinderFix(24.37f, 33f, 0.5f)[0], 1e-4f)
+        assertEquals(1.0380f, Rules.viewfinderFix(24.37f, 33f, 2.5f)[0], 1e-4f)
+        assertEquals(1.0440f, Rules.viewfinderFix(24.37f, 33f, 1.5f)[0], 1e-4f)   // halb zwischen FAR und NEAR
+        assertEquals(1.0500f, Rules.viewfinderFix(24.37f, 33f, 0f)[0], 1e-4f)     // unbekannt → wie FAR
+        assertEquals(1.94f, Rules.viewfinderFix(12.4f, 20f, 0.5f)[1], 1e-3f)
+        assertEquals(1f, Rules.viewfinderFix(24.37f, 70f, 0.5f)[0], 1e-4f)        // ungemessen: neutral
+        assertEquals(1f, Rules.viewfinderFix(12.4f, 30f, 3f)[0], 1e-4f)
+        assertEquals(1f, Rules.viewfinderFix(49f, 60f, 0.5f)[0], 1e-4f)
+        assertEquals(1f, Rules.viewfinderFix(109.9f, 150f, 0.5f)[0], 1e-4f)
+        // Versatz nach rechts im Hochformat → Sensor-Mitte (Sensor 90° gedreht) bewegt sich in y nach oben
+        val c = Rules.shiftedCropCenter(2f, 0f, 1.5f, 90)
+        assertEquals(0.5f, c.first, 1e-4f)
+        assertEquals(0.5f - 0.02f / 1.5f, c.second, 1e-4f)
     }
 }
