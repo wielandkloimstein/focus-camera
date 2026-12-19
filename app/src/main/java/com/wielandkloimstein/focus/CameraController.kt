@@ -183,7 +183,7 @@ class CameraController(private val context: Context, private val listener: Liste
             Locale.US, "Focus build %d | photo lens %s | viewfinder lens %s | zoom %d mm (%.2fx) | base %d mm | crop %.2fx%s",
             buildNumber, l(shot.lens), l(shot.viewLens), shot.mm.roundToInt(), shot.mm / Config.MAIN_EQ_MM,
             base.roundToInt(), shot.crop, if (shot.twoXMode) " | 2x mode" else ""
-        ) + shot.vfNote
+        ) + shot.vfNote + shot.alignNote
     }
 
     /** 2×-Ausschnitt, an den die Streams gerade gebunden sind (null = logischer Sucher) */
@@ -265,8 +265,11 @@ class CameraController(private val context: Context, private val listener: Liste
         /** Build 73: Mitte des JPEG-Ausschnitts (Bruchteil, 0,5 = mittig), angeglichen an den Sucher im 2×-Modus */
         val cx: Float = 0.5f, val cy: Float = 0.5f,
         /** 1.0.9: angewandte Sucher-Korrektur (für die EXIF-Kennung) */
-        val vfNote: String = ""
+        val vfNote: String = "",
+        /** 1.0.11: sichtbarer Sucherausschnitt beim Auslösen (für die Ausrichtung je Foto), wird nach dem Speichern freigegeben */
+        @Volatile var view: Bitmap? = null
     ) {
+        @Volatile var alignNote = ""
         var raw: Copied? = null
         var jpeg: Copied? = null
         var result: TotalCaptureResult? = null
@@ -980,7 +983,7 @@ class CameraController(private val context: Context, private val listener: Liste
     // ---------- Aufnahme ----------
 
     /** Löst sofort aus (Auslösepriorität). Ergebnis: vor dem Scharfstellen ja/nein, oder null, wenn gerade nicht möglich. */
-    fun capture(deviceOrientation: Int): Boolean? {
+    fun capture(deviceOrientation: Int, view: Bitmap? = null): Boolean? {
         val s = session ?: return null
         val h = handler ?: return null
         if (isBusy()) return null
@@ -1007,7 +1010,7 @@ class CameraController(private val context: Context, private val listener: Liste
         val center = if (inLogical) fix?.let { f -> if (abs(f[1]) > 0.005f || abs(f[2]) > 0.005f) Rules.shiftedCropCenter(f[1], f[2], k, sensorOrientation) else null } else alignCenter
         val shot = Shot(name, jpegOrientation, tapNs, photoLens, k, zoomMm, viewLens, !inLogical,
             center?.first ?: 0.5f, center?.second ?: 0.5f,
-            fix?.let { String.format(Locale.US, " | vf fix %.4f %+.2f/%+.2f @ %.2f dpt", it[0], it[1], it[2], focusDptNow()) } ?: "")
+            fix?.let { String.format(Locale.US, " | vf fix %.4f %+.2f/%+.2f @ %.2f dpt", it[0], it[1], it[2], focusDptNow()) } ?: "", view)
         shot.expectRaw = readers.second != null
         inFlight++
         exposing.incrementAndGet()
@@ -1181,8 +1184,18 @@ class CameraController(private val context: Context, private val listener: Liste
             var bytes = jpeg.bytes!!
             var w = jpeg.width
             var hgt = jpeg.height
-            if (shot.crop > 1.01f) {
-                val cropped = cropJpeg(bytes, shot.crop, shot.cx, shot.cy)
+            // 1.0.11: Ausschnitt am Sucherbild ausrichten (Erwartung: Tabelle bzw. 2×-Ausrichtung)
+            var k = shot.crop; var cx = shot.cx; var cy = shot.cy
+            shot.view?.let { v ->
+                val r = FrameAlign.locate(bytes, v, k, cx, cy)
+                k = r.k; cx = r.cx; cy = r.cy
+                shot.alignNote = r.note
+                shot.view = null
+                v.recycle()
+            }
+            val doCrop = k > 1.005f || abs(cx - 0.5f) > 0.001f || abs(cy - 0.5f) > 0.001f
+            if (doCrop) {
+                val cropped = cropJpeg(bytes, k.coerceAtLeast(1f), cx, cy)
                 bytes = cropped.first
                 w = cropped.second.width
                 hgt = cropped.second.height
@@ -1195,7 +1208,7 @@ class CameraController(private val context: Context, private val listener: Liste
             }
             val uri = resolver.insert(collection, values) ?: error("JPEG not created")
             resolver.openOutputStream(uri)!!.use { it.write(bytes) }
-            if (shot.crop > 1.01f) copyExif(jpeg.bytes!!, uri, shot) else setEq35(uri, shot)
+            if (doCrop) copyExif(jpeg.bytes!!, uri, shot) else setEq35(uri, shot)
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             // Build 52: Vorschaubild wird aus genau dieser gespeicherten Datei erzeugt (✅ 2026-12-09 08:30)
             main.post { listener.onPhotoSaved(uri, name) }

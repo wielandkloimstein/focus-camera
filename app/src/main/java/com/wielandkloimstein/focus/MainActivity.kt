@@ -324,7 +324,10 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
             return
         }
         val shakeLevel = overlay.currentShakeLevel()
-        val early = controller.capture(deviceOrientation) ?: run {
+        // 1.0.11: sichtbaren Sucherausschnitt für die Ausrichtung je Foto mitgeben
+        val view = shownBitmap(controller.crop > 1.5f)
+        val early = controller.capture(deviceOrientation, view) ?: run {
+            view?.recycle()
             overlay.showMessage("Camera not ready yet")
             return
         }
@@ -534,7 +537,8 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
         val r = try { Align.shift(Align.gray(before), Align.gray(after)) } catch (e: Exception) { return }
         val k = pendingCrop.coerceAtLeast(1f)
         val lim = Rules.maxAlignPct(k)
-        val ok = r[2] >= Config.ALIGN_MIN_CONF && (abs(r[0]) >= Config.ALIGN_MIN_PCT || abs(r[1]) >= Config.ALIGN_MIN_PCT)
+        val ok = r[2] >= Config.ALIGN_MIN_CONF && abs(r[0]) <= Config.ALIGN_MAX_PCT && abs(r[1]) <= Config.ALIGN_MAX_PCT &&
+            (abs(r[0]) >= Config.ALIGN_MIN_PCT || abs(r[1]) >= Config.ALIGN_MIN_PCT)
         if (ok) {
             alignDxPct = r[0].coerceIn(-lim, lim)
             alignDyPct = r[1].coerceIn(-lim, lim)
@@ -1041,8 +1045,8 @@ class MainActivity : Activity(), CameraOverlay.Callbacks, CameraController.Liste
     }
 
     /** Genau der sichtbare Sucherausschnitt: Vergrößerung und (im 2×-Modus) Ausrichtung wie in applyCrop */
-    private fun shownBitmap(): Bitmap? = try {
-        val full = texture.bitmap
+    private fun shownBitmap(hi: Boolean = true): Bitmap? = try {
+        val full = if (hi) texture.bitmap else texture.getBitmap(540, 720)
         if (full == null) null else {
             val k = controller.crop.coerceAtLeast(1f)
             val tx = if (controller.twoXActive != null) alignDxPct / 100f else 0f

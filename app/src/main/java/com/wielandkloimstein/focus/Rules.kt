@@ -87,7 +87,8 @@ object Config {
     const val NEAR_HOLD_OFF_CM = 80f     // aus: Fokus mindestens so weit …
     const val NEAR_HOLD_OFF_MS = 1000L   // … so lange
     // Build 73: Ausrichtung beim Wechsel in den 2×-Ausschnitt (gemessener Versatz zum Bild davor)
-    const val ALIGN_MIN_CONF = 0.25f     // Mindest-Verlässlichkeit des Bildvergleichs
+    const val ALIGN_MIN_CONF = 0.5f      // Mindest-Verlässlichkeit des Bildvergleichs (1.0.11: vorher 0,25; test-10 übernahm +13,9 % bei 0,33)
+    const val ALIGN_MAX_PCT = 6f         // 1.0.11: größere Versätze sind unplausibel (gleiche Linse, gleicher Bildwinkel) und werden verworfen
     const val ALIGN_MIN_PCT = 1.0f
     // Build 74: so lange startet der 2×-Ausschnitt mit Zeit und ISO des logischen Suchers, danach Automatik
     const val CARRY_AE_MS = 400L       // kleinere Versätze nicht ausgleichen (% der Bildbreite/-höhe)
